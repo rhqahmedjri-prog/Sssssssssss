@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Majra</string>
+
+    <!-- Tabs / generic actions -->
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_settings">Settings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_more">More options</string>
+    <string name="action_open">Open</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_update_engine">Update engine</string>
+    <string name="action_update_and_retry">Update engine and retry</string>
+    <string name="action_copy_details">Copy technical details</string>
+    <string name="copied">Copied</string>
+
+    <!-- Input -->
+    <string name="input_hint">Paste a link (or several, one per line)</string>
+    <string name="input_no_link">No link found in this text</string>
+    <string name="clip_found">Link found in clipboard</string>
+    <string name="clip_use">Use</string>
+    <string name="added_to_queue">Added to the queue</string>
+    <string name="added_n_to_queue">%1$d links added to the queue</string>
+    <string name="share_no_link">No link found in the shared text</string>
+    <string name="quick_duplicate">This link is already in your list</string>
+    <string name="batch_title">%1$d links found</string>
+    <string name="batch_add">Add all</string>
+
+    <!-- List -->
+    <string name="search_hint">Search</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_done">Done</string>
+    <string name="filter_failed">Failed</string>
+    <string name="filter_video">Video</string>
+    <string name="filter_audio">Audio</string>
+    <string name="empty_title">Nothing here yet</string>
+    <string name="empty_body">Share a video link to Majra from any app, or paste one above.</string>
+    <string name="no_results">No matching downloads</string>
+    <string name="menu_move_up">Move up</string>
+    <string name="menu_move_down">Move down</string>
+    <string name="menu_share">Share file</string>
+    <string name="menu_details">Details</string>
+    <string name="menu_remove">Remove from list</string>
+    <string name="menu_delete_file">Delete file too</string>
+    <string name="delete_file_title">Delete the file?</string>
+    <string name="delete_file_body">The downloaded file will be deleted from your phone. This cannot be undone.</string>
+    <string name="file_missing">The file was moved or deleted</string>
+    <string name="no_app_to_open">No app can open this file</string>
+
+    <!-- States -->
+    <string name="state_queued">Queued</string>
+    <string name="state_fetching">Fetching info</string>
+    <string name="state_downloading">Downloading</string>
+    <string name="state_merging">Merging</string>
+    <string name="state_converting">Converting</string>
+    <string name="state_saving">Saving to storage</string>
+    <string name="state_paused">Paused</string>
+    <string name="state_waiting_retry">Waiting to retry</string>
+    <string name="state_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="state_done">Done</string>
+    <string name="state_failed">Failed</string>
+
+    <!-- Options sheet -->
+    <string name="options_fetching">Fetching from %1$s…</string>
+    <string name="options_failed_title">Could not get this video</string>
+    <string name="options_quality">Quality</string>
+    <string name="options_more">More formats</string>
+    <string name="options_less">Fewer formats</string>
+    <string name="options_download">Download</string>
+    <string name="options_download_size">Download (~%1$s)</string>
+    <string name="format_audio">Audio</string>
+    <string name="format_plus_audio">+ audio added</string>
+    <string name="preset_best_mp4">Best video (MP4)</string>
+    <string name="preset_1080">1080p</string>
+    <string name="preset_720">720p</string>
+    <string name="preset_480">480p</string>
+    <string name="preset_audio_m4a">Audio M4A</string>
+    <string name="preset_audio_mp3">Audio MP3</string>
+    <string name="preset_best_mkv">Best quality (MKV)</string>
+    <string name="dup_title">Already in your list</string>
+    <string name="dup_body_done">You already downloaded this link. Download it again?</string>
+    <string name="dup_body_queued">This link is already in the queue. Add it again?</string>
+    <string name="dup_anyway">Download again</string>
+
+    <!-- Errors -->
+    <string name="err_unsupported_site">This site or link type is not supported.</string>
+    <string name="err_private">This video is private.</string>
+    <string name="err_login_required">This content needs a login.</string>
+    <string name="err_age_restricted">This video is age-restricted and needs a signed-in account.</string>
+    <string name="err_geo_blocked">This video is not available in your country.</string>
+    <string name="err_live_not_finished">This is a live stream that has not finished yet. Try again after it ends.</string>
+    <string name="err_bot_check">The site asked to confirm you are not a robot.</string>
+    <string name="err_no_internet">No internet connection.</string>
+    <string name="err_timeout">The connection timed out.</string>
+    <string name="err_disk_full">Not enough free space on your phone.</string>
+    <string name="err_name_too_long">The file name is too long.</string>
+    <string name="err_storage_denied">Majra cannot save to the chosen location. Check the storage permission or the save folder.</string>
+    <string name="err_drm">This video is DRM-protected. Majra does not support protected content.</string>
+    <string name="err_unavailable">This video is unavailable or was removed.</string>
+    <string name="err_playlist_not_supported">Playlist links are not supported yet. Open a single video link instead.</string>
+    <string name="err_outdated_engine">The download engine looks outdated for this site.</string>
+    <string name="err_engine_init">The download engine could not start.</string>
+    <string name="err_output_invalid">The download did not produce a valid media file.</string>
+    <string name="err_unknown">Something went wrong. Copy the technical details if you want to report it.</string>
+    <string name="hint_update_engine">Try updating the engine, then retry.</string>
+    <string name="hint_cookies_soon">Login and cookie support is planned for a coming update.</string>
+    <string name="hint_free_space">Free some space, then retry.</string>
+    <string name="hint_storage_settings">Check the storage permission in your phone settings.</string>
+
+    <!-- Permissions -->
+    <string name="perm_storage_title">Storage access</string>
+    <string name="perm_storage_body">On your Android version, Majra needs storage permission to save files into the Downloads folder.</string>
+    <string name="perm_storage_denied_toast">Without storage permission, downloads cannot be saved.</string>
+    <string name="perm_notif_title">Show progress notifications?</string>
+    <string name="perm_notif_body">Notifications show download progress and let you pause or cancel. Downloads still work if you say no.</string>
+
+    <!-- Notifications -->
+    <string name="channel_progress">Download progress</string>
+    <string name="channel_results">Finished and failed downloads</string>
+    <string name="notif_summary">Downloading %1$d, waiting %2$d</string>
+    <string name="notif_preparing">Getting ready…</string>
+    <string name="notif_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="notif_done_tap">Download complete. Tap to open.</string>
+    <string name="notif_failed_tap">Tap to retry.</string>
+    <string name="notif_start_blocked">Downloads are waiting. Open Majra to continue.</string>
+    <string name="notif_timeout">Android paused background downloads for a while. Open Majra and tap Resume.</string>
+
+    <!-- Terms -->
+    <string name="terms_title">Terms of use</string>
+    <string name="terms_body">Majra is a free, open-source tool for downloading media for personal and educational use.\n\n• You are responsible for what you download. Respect copyright and the terms of each website.\n• Majra does not bypass DRM or other copy protection and will not download protected content.\n• Majra has no ads, no accounts and no analytics of its own. It does connect to the websites you ask it to download from (and their image servers), and to GitHub to update the download engine.\n• Majra is distributed through GitHub, not Google Play. Only install it from the official project page.\n• The software is provided as is, without warranty.</string>
+    <string name="terms_accept">I agree</string>
+    <string name="terms_decline">Exit</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_save_folder">Save folder</string>
+    <string name="settings_default_folder">Downloads/Majra (default)</string>
+    <string name="settings_reset_folder">Use the default folder</string>
+    <string name="settings_auto_sort">Sort into folders</string>
+    <string name="settings_auto_sort_desc">Put files in Video and Audio sub-folders</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_wifi_only_desc">Wait for an unmetered connection before downloading</string>
+    <string name="settings_concurrency">Simultaneous downloads</string>
+    <string name="settings_speed_limit">Speed limit (per download)</string>
+    <string name="speed_unlimited">Unlimited</string>
+    <string name="speed_kb">%1$d KB/s</string>
+    <string name="speed_mb">%1$d MB/s</string>
+    <string name="settings_default_preset">Default quality</string>
+    <string name="settings_quick">Quick download</string>
+    <string name="settings_quick_desc">Shared links start downloading immediately with the default quality</string>
+    <string name="settings_embed">Embed info and cover art</string>
+    <string name="settings_embed_desc">Adds title and artist tags, and a cover image for audio files</string>
+    <string name="settings_aria2">Multi-connection downloads (advanced)</string>
+    <string name="settings_aria2_desc">Can speed up direct files on some sites. Progress may show as unknown.</string>
+    <string name="settings_engine">Download engine</string>
+    <string name="settings_engine_version">yt-dlp version</string>
+    <string name="settings_engine_loading">Loading…</string>
+    <string name="settings_engine_channel">Update channel</string>
+    <string name="settings_engine_updating">Updating…</string>
+    <string name="channel_stable">Stable</string>
+    <string name="channel_nightly">Nightly</string>
+    <string name="update_done">Updated to %1$s</string>
+    <string name="update_current">Already up to date (%1$s)</string>
+    <string name="update_busy">Downloads are running. Try again when they finish.</string>
+    <string name="update_failed">Update failed. Check your internet connection.</string>
+    <string name="settings_maintenance">Maintenance</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="cache_cleared">Freed %1$s</string>
+    <string name="settings_about">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="settings_terms">Terms of use</string>
+    <string name="settings_licenses">Open-source licenses</string>
+    <string name="licenses_intro">Majra is built on these projects. Tap one to open its source and full license text.</string>
+    <string name="settings_source">Source code</string>
+    <string name="contact_email">Email</string>
+    <string name="contact_telegram">Telegram</string>
+    <string name="contact_website">Website</string>
+</resources>
