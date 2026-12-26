@@ -31,7 +31,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +43,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmed.majra.R
 import com.ahmed.majra.data.DState
 import com.ahmed.majra.engine.Estimator
+import com.ahmed.majra.engine.Chip
 import com.ahmed.majra.engine.FormatInfo
+import com.ahmed.majra.engine.FormatResolver
+import com.ahmed.majra.engine.Resolved
 import com.ahmed.majra.engine.MediaInfo
 import com.ahmed.majra.engine.Preset
 import com.ahmed.majra.engine.SuggestedAction
@@ -55,6 +63,9 @@ fun presetLabelRes(p: Preset): Int = when (p) {
     Preset.P1080 -> R.string.preset_1080
     Preset.P720 -> R.string.preset_720
     Preset.P480 -> R.string.preset_480
+    Preset.P360 -> R.string.preset_360
+    Preset.P240 -> R.string.preset_240
+    Preset.P144 -> R.string.preset_144
     Preset.AUDIO_M4A -> R.string.preset_audio_m4a
     Preset.AUDIO_MP3 -> R.string.preset_audio_mp3
     Preset.BEST_MKV -> R.string.preset_best_mkv
@@ -81,6 +92,12 @@ fun OptionsContent(vm: OptionsViewModel, gate: PermissionGate, onClose: () -> Un
     ) {
         when (st.phase) {
             OptionsPhase.LOADING -> {
+                var slow by remember { mutableStateOf(false) }
+                LaunchedEffect(st.url) {
+                    slow = false
+                    delay(10_000)
+                    slow = true
+                }
                 Row(Modifier.fillMaxWidth().padding(vertical = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
                     Spacer(Modifier.width(16.dp))
@@ -89,6 +106,14 @@ fun OptionsContent(vm: OptionsViewModel, gate: PermissionGate, onClose: () -> Un
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (slow) {
+                    Text(
+                        stringResource(R.string.options_fetching_slow),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 12.dp)
                     )
                 }
                 OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -184,8 +209,10 @@ private fun ReadyBlock(info: MediaInfo, st: OptionsState, vm: OptionsViewModel, 
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.padding(top = 18.dp, bottom = 8.dp)
     )
+    // Only qualities this video really has (the preset height is a real stream, never an upscaled copy).
+    val chips = remember(info) { FormatResolver.visible(info) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (p in Preset.MAIN) PresetChip(p, info, st, vm)
+        for (c in chips) PresetChip(c.preset, c.resolved, info, st, vm)
     }
 
     TextButton(onClick = { vm.toggleMore() }, modifier = Modifier.heightIn(min = 48.dp).padding(top = 4.dp)) {
@@ -193,7 +220,7 @@ private fun ReadyBlock(info: MediaInfo, st: OptionsState, vm: OptionsViewModel, 
     }
 
     if (st.showMore) {
-        PresetChip(Preset.BEST_MKV, info, st, vm)
+        PresetChip(Preset.BEST_MKV, FormatResolver.resolve(info, Preset.BEST_MKV), info, st, vm)
         Spacer(Modifier.size(8.dp))
         val formats = info.formats.sortedWith(
             compareByDescending<FormatInfo> { it.hasVideo }.thenByDescending { it.height }.thenByDescending { it.tbr }
@@ -205,7 +232,9 @@ private fun ReadyBlock(info: MediaInfo, st: OptionsState, vm: OptionsViewModel, 
 
     val estimate = if (st.customFormatId != null) {
         info.formats.firstOrNull { it.id == st.customFormatId }?.let { Estimator.estimateFormat(info, it) } ?: 0L
-    } else Estimator.estimate(info, st.preset)
+    } else {
+        FormatResolver.resolve(info, st.preset)?.estimatedBytes ?: Estimator.estimate(info, st.preset)
+    }
 
     Button(
         onClick = { gate.run { vm.download() } },
@@ -220,8 +249,12 @@ private fun ReadyBlock(info: MediaInfo, st: OptionsState, vm: OptionsViewModel, 
 }
 
 @Composable
-private fun PresetChip(p: Preset, info: MediaInfo, st: OptionsState, vm: OptionsViewModel) {
-    val size = Estimator.estimate(info, p)
+private fun PresetChip(p: Preset, resolved: Resolved?, info: MediaInfo, st: OptionsState, vm: OptionsViewModel) {
+    val size = resolved?.estimatedBytes ?: Estimator.estimate(info, p)
+    val detail = buildList {
+        if ((resolved?.quality ?: 0) > 0) add("${resolved?.quality}p")
+        if (size > 0) add("~" + Fmt.bytes(size))
+    }.joinToString(" • ")
     FilterChip(
         selected = st.customFormatId == null && st.preset == p,
         onClick = { vm.selectPreset(p) },
@@ -229,7 +262,7 @@ private fun PresetChip(p: Preset, info: MediaInfo, st: OptionsState, vm: Options
         label = {
             Column(Modifier.padding(vertical = 4.dp)) {
                 Text(stringResource(presetLabelRes(p)))
-                if (size > 0) Text("~" + Fmt.bytes(size), style = MaterialTheme.typography.labelSmall)
+                if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.labelSmall)
             }
         }
     )
@@ -242,7 +275,7 @@ private fun FormatRow(f: FormatInfo, info: MediaInfo, selected: Boolean, onClick
     val needsAudio = stringResource(R.string.format_plus_audio)
     val label = buildString {
         if (f.hasVideo) {
-            append(if (f.height > 0) "${f.height}p" else f.note.ifEmpty { f.id })
+            append(if (FormatResolver.quality(f) > 0) "${FormatResolver.quality(f)}p" else f.note.ifEmpty { f.id })
             if (f.fps > 30) append(f.fps.toInt())
             append(" • ").append(f.ext)
             if (f.vcodec.isNotEmpty()) append(" • ").append(f.vcodec.substringBefore('.'))

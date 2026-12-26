@@ -79,6 +79,7 @@ fun DownloadsScreen(
     query: String,
     clipUrl: String?,
     waitingWifi: Boolean,
+    offline: Boolean,
     onFilter: (Filter) -> Unit,
     onQuery: (String) -> Unit,
     onLinks: (List<String>) -> Unit,
@@ -214,6 +215,7 @@ fun DownloadsScreen(
             DownloadCard(
                 item = item,
                 waitingWifi = waitingWifi,
+                offline = offline,
                 onPause = { queue.pause(item.id) },
                 onResume = { queue.resume(item.id) },
                 onCancel = { queue.cancel(item.id) },
@@ -282,6 +284,7 @@ fun filterLabelRes(f: Filter): Int = when (f) {
 private fun DownloadCard(
     item: DownloadEntity,
     waitingWifi: Boolean,
+    offline: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit,
@@ -359,7 +362,11 @@ private fun DownloadCard(
             }
 
             val status = when (state) {
-                DState.QUEUED -> if (waitingWifi) stringResource(R.string.state_waiting_wifi) else UiText.state(ctx, state)
+                DState.QUEUED -> when {
+                    offline -> stringResource(R.string.state_waiting_net)
+                    waitingWifi -> stringResource(R.string.state_waiting_wifi)
+                    else -> UiText.state(ctx, state)
+                }
                 DState.FAILED -> UiText.error(ctx, code)
                 DState.DONE -> item.outputLocation ?: UiText.state(ctx, state)
                 else -> {

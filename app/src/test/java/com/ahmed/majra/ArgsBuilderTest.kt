@@ -75,4 +75,30 @@ class ArgsBuilderTest {
         assertTrue(o.has("--flat-playlist"))
         assertTrue(o.has("--skip-download"))
     }
+
+    @Test fun resolvedVideoPresetKeepsMergeRules() {
+        val o = opts(spec(Preset.P720, custom = "136+140/x").copy(fromPreset = true))
+        assertEquals("136+140/x", o["-f"])
+        assertEquals("mp4", o["--merge-output-format"])
+    }
+
+    @Test fun resolvedAudioPresetStillExtracts() {
+        val o = opts(spec(Preset.AUDIO_MP3, custom = "140/ba").copy(fromPreset = true))
+        assertEquals("140/ba", o["-f"])
+        assertTrue(o.has("-x"))
+        assertEquals("mp3", o["--audio-format"])
+        assertEquals("192K", o["--audio-quality"])
+    }
+
+    @Test fun savedInfoJsonAndCacheDirArePassed() {
+        val o = opts(spec().copy(loadInfoJson = "/tmp/1/info.json", cacheDir = "/c"))
+        assertEquals("/tmp/1/info.json", o["--load-info-json"])
+        assertEquals("/c", o["--cache-dir"])
+        assertFalse(opts(spec()).has("--load-info-json"))
+    }
+
+    @Test fun newHeightPresetsHaveSelectors() {
+        assertTrue(ArgsBuilder.selector(Preset.P144).contains("height<=144"))
+        assertTrue(ArgsBuilder.selector(Preset.P360).contains("height<=360"))
+    }
 }

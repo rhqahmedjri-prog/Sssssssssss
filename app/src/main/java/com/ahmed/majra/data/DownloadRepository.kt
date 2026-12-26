@@ -14,7 +14,8 @@ class DownloadRepository(private val db: AppDatabase) {
     suspend fun maxPosition() = dao.maxPosition()
     suspend fun setState(id: Long, state: String) = dao.setState(id, state)
     suspend fun setPosition(id: Long, pos: Long) = dao.setPosition(id, pos)
-    suspend fun findDuplicate(url: String, alt: String) = dao.findByUrl(url, alt)
+    suspend fun findDuplicate(url: String, alt: String, kind: String) = dao.findByUrl(url, alt, kind)
+    suspend fun setSelector(id: Long, selector: String) = dao.setSelector(id, selector)
 
     suspend fun setProgress(id: Long, state: String, progress: Int, speed: Long, eta: Long) =
         dao.setProgressGuarded(id, state, progress, speed, eta)

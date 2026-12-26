@@ -83,8 +83,11 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE state IN (:states)")
     suspend fun byStates(states: List<String>): List<DownloadEntity>
 
-    @Query("SELECT * FROM downloads WHERE (url = :url OR url = :url2) AND state != 'FAILED' LIMIT 1")
-    suspend fun findByUrl(url: String, url2: String): DownloadEntity?
+    @Query("SELECT * FROM downloads WHERE (url = :url OR url = :url2) AND kind = :kind AND state != 'FAILED' LIMIT 1")
+    suspend fun findByUrl(url: String, url2: String, kind: String): DownloadEntity?
+
+    @Query("UPDATE downloads SET formatSelector = :selector WHERE id = :id")
+    suspend fun setSelector(id: Long, selector: String)
 
     @Query("SELECT COALESCE(MAX(position), 0) FROM downloads")
     suspend fun maxPosition(): Long

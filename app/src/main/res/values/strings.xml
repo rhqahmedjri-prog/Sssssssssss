@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Majra</string>
+    <string name="app_name_full">Majra</string>
 
     <!-- Tabs / generic actions -->
     <string name="tab_downloads">Downloads</string>
@@ -57,19 +58,21 @@
 
     <!-- States -->
     <string name="state_queued">Queued</string>
-    <string name="state_fetching">Fetching info</string>
+    <string name="state_fetching">Preparing</string>
     <string name="state_downloading">Downloading</string>
     <string name="state_merging">Merging</string>
     <string name="state_converting">Converting</string>
     <string name="state_saving">Saving to storage</string>
     <string name="state_paused">Paused</string>
-    <string name="state_waiting_retry">Waiting to retry</string>
+    <string name="state_waiting_retry">Waiting for connection</string>
     <string name="state_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="state_waiting_net">Waiting for internet</string>
     <string name="state_done">Done</string>
     <string name="state_failed">Failed</string>
 
     <!-- Options sheet -->
     <string name="options_fetching">Fetching from %1$s…</string>
+    <string name="options_fetching_slow">YouTube can take up to a minute the first time. Please wait.</string>
     <string name="options_failed_title">Could not get this video</string>
     <string name="options_quality">Quality</string>
     <string name="options_more">More formats</string>
@@ -82,6 +85,9 @@
     <string name="preset_1080">1080p</string>
     <string name="preset_720">720p</string>
     <string name="preset_480">480p</string>
+    <string name="preset_360">360p</string>
+    <string name="preset_240">240p</string>
+    <string name="preset_144">144p</string>
     <string name="preset_audio_m4a">Audio M4A</string>
     <string name="preset_audio_mp3">Audio MP3</string>
     <string name="preset_best_mkv">Best quality (MKV)</string>
@@ -99,7 +105,7 @@
     <string name="err_live_not_finished">This is a live stream that has not finished yet. Try again after it ends.</string>
     <string name="err_bot_check">The site asked to confirm you are not a robot.</string>
     <string name="err_no_internet">No internet connection.</string>
-    <string name="err_timeout">The connection timed out.</string>
+    <string name="err_timeout">This took longer than expected. Try again: the first request to a site can be slow.</string>
     <string name="err_disk_full">Not enough free space on your phone.</string>
     <string name="err_name_too_long">The file name is too long.</string>
     <string name="err_storage_denied">Majra cannot save to the chosen location. Check the storage permission or the save folder.</string>
@@ -128,6 +134,7 @@
     <string name="notif_summary">Downloading %1$d, waiting %2$d</string>
     <string name="notif_preparing">Getting ready…</string>
     <string name="notif_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="notif_waiting_net">Waiting for internet</string>
     <string name="notif_done_tap">Download complete. Tap to open.</string>
     <string name="notif_failed_tap">Tap to retry.</string>
     <string name="notif_start_blocked">Downloads are waiting. Open Majra to continue.</string>

@@ -1,38 +1,31 @@
 package com.ahmed.majra.engine
 
-/** Rough download-size estimates shown on the preset chips (and used for the free-space check). */
+/** Size estimates shown on the quality chips (and used for the free-space check). */
 object Estimator {
-    private fun sizeOf(f: FormatInfo, durationSec: Long): Long {
+    fun sizeOf(f: FormatInfo, durationSec: Long): Long {
         if (f.sizeBytes > 0) return f.sizeBytes
         val rate = if (f.tbr > 0) f.tbr else f.abr
         return if (rate > 0 && durationSec > 0) (rate * 125.0 * durationSec).toLong() else 0L
     }
 
-    private fun bestAudio(info: MediaInfo): FormatInfo? =
-        info.formats.filter { it.hasAudio && !it.hasVideo }
-            .maxByOrNull { if (it.abr > 0) it.abr else it.tbr }
-
-    fun estimate(info: MediaInfo, preset: Preset): Long {
-        val dur = info.durationSec
-        if (preset.audio) {
-            if (preset.mp3) return if (dur > 0) (245.0 * 125.0 * dur).toLong() else 0L
-            return bestAudio(info)?.let { sizeOf(it, dur) } ?: 0L
-        }
-        val cap = preset.maxHeight ?: Int.MAX_VALUE
-        val video = info.formats
-            .filter { it.hasVideo && !it.hasAudio && it.height in 1..cap }
-            .maxWithOrNull(compareBy<FormatInfo>({ it.height }, { it.tbr }))
-        if (video != null) {
-            return sizeOf(video, dur) + (bestAudio(info)?.let { sizeOf(it, dur) } ?: 0L)
-        }
-        val muxed = info.formats
-            .filter { it.hasVideo && it.hasAudio && it.height <= cap }
-            .maxByOrNull { it.height }
-        return muxed?.let { sizeOf(it, dur) } ?: 0L
+    /** When the site gives no audio-only stream, audio is extracted from the video: guess by target bitrate. */
+    fun audioGuess(info: MediaInfo, preset: Preset): Long {
+        val kbps = if (preset.mp3) MP3_KBPS else M4A_KBPS
+        return if (info.durationSec > 0) (kbps * 125.0 * info.durationSec).toLong() else 0L
     }
+
+    fun estimate(info: MediaInfo, preset: Preset): Long =
+        FormatResolver.resolve(info, preset)?.estimatedBytes
+            ?: (if (preset.audio) audioGuess(info, preset) else 0L)
 
     fun estimateFormat(info: MediaInfo, f: FormatInfo): Long {
         val base = sizeOf(f, info.durationSec)
-        return if (f.hasVideo && !f.hasAudio) base + (bestAudio(info)?.let { sizeOf(it, info.durationSec) } ?: 0L) else base
+        if (!(f.hasVideo && !f.hasAudio)) return base
+        val audio = info.formats.filter { it.hasAudio && !it.hasVideo }
+            .maxByOrNull { if (it.abr > 0) it.abr else it.tbr }
+        return base + (audio?.let { sizeOf(it, info.durationSec) } ?: 0L)
     }
+
+    const val MP3_KBPS = 192.0
+    const val M4A_KBPS = 128.0
 }

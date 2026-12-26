@@ -23,6 +23,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -49,6 +51,10 @@ class YtDlpEngine(private val app: Application, private val settings: Settings) 
     private val pidCounter = AtomicLong(0)
     private val cache = LruCache<String, Pair<Long, MediaInfo>>(24)
 
+    /** yt-dlp keeps solved YouTube challenges here, so only the first request for a player is slow. */
+    private val cacheDirPath: String = File(app.noBackupFilesDir, "ytdlp-cache").apply { mkdirs() }.path
+    private val infoDir: File = File(app.cacheDir, "info").apply { mkdirs() }
+
     private val _version = MutableStateFlow("")
     val version: StateFlow<String> = _version
 
@@ -57,6 +63,8 @@ class YtDlpEngine(private val app: Application, private val settings: Settings) 
     fun warmUp() {
         scope.launch {
             try {
+                val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+                infoDir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
                 ensureReady()
             } catch (e: CancellationException) {
                 throw e
@@ -145,22 +153,58 @@ class YtDlpEngine(private val app: Application, private val settings: Settings) 
 
     // ---------------------------------------------------------------- info
 
-    suspend fun fetchInfo(url: String): MediaInfo {
-        cache.get(url)?.let { (t, m) -> if (System.currentTimeMillis() - t < CACHE_MS) return m }
-        val info = withRecovery(url) { alt -> fetchOnce(url, alt) }
+    private data class InfoTry(val alt: Boolean, val js: Boolean, val timeoutMs: Long)
+
+    private fun remember(url: String, info: MediaInfo): MediaInfo {
         cache.put(url, System.currentTimeMillis() to info)
         return info
     }
 
-    private suspend fun fetchOnce(url: String, alt: Boolean): MediaInfo = tracked {
+    suspend fun fetchInfo(url: String): MediaInfo {
+        cache.get(url)?.let { (t, m) -> if (System.currentTimeMillis() - t < CACHE_MS) return m }
+        // YouTube must solve a JavaScript challenge, which is slow on phones: give the first try more time,
+        // then try a lighter way (no JavaScript, different client). Other sites get one normal try.
+        val plan = if (UrlExtractor.isYoutube(url)) {
+            listOf(InfoTry(alt = false, js = true, timeoutMs = 75_000L), InfoTry(alt = true, js = false, timeoutMs = 45_000L))
+        } else {
+            listOf(InfoTry(alt = false, js = false, timeoutMs = 40_000L))
+        }
+        val notes = ArrayList<String>()
+        var last: EngineException? = null
+        for ((i, t) in plan.withIndex()) {
+            try {
+                return remember(url, fetchOnce(url, t))
+            } catch (e: EngineException) {
+                last = e
+                notes += "try${i + 1}(alt=${t.alt},js=${t.js}): ${e.code} ${e.technical.take(400)}"
+                if (e.code !in INFO_RETRY) throw e
+            }
+        }
+        var err = last!!
+        // A timeout is not fixed by an update; only "outdated" style failures are.
+        if ((err.code == ErrorCode.OUTDATED_ENGINE || err.code == ErrorCode.BOT_CHECK) && updateForRecovery()) {
+            try {
+                return remember(url, fetchOnce(url, plan.first()))
+            } catch (e: EngineException) {
+                err = e
+                notes += "after-update: ${e.code} ${e.technical.take(400)}"
+            }
+        }
+        throw EngineException(err.code, "engine=${_version.value}\n" + notes.joinToString("\n"))
+    }
+
+    private fun sha1(s: String): String =
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private suspend fun fetchOnce(url: String, t: InfoTry): MediaInfo = tracked {
         ensureReady()
         val pid = "info-${pidCounter.incrementAndGet()}"
         val req = YoutubeDLRequest(url)
-        apply(req, ArgsBuilder.info(url, jsSupported(), alt, null))
+        apply(req, ArgsBuilder.info(url, t.js && jsSupported(), t.alt, null, cacheDirPath))
         val resp = try {
-            runProcess(pid, INFO_TIMEOUT_MS) { YoutubeDL.getInstance().execute(request = req, processId = pid) }
+            runProcess(pid, t.timeoutMs) { YoutubeDL.getInstance().execute(request = req, processId = pid) }
         } catch (e: TimeoutCancellationException) {
-            throw EngineException(ErrorCode.TIMEOUT, "info request timed out after ${INFO_TIMEOUT_MS / 1000}s")
+            throw EngineException(ErrorCode.TIMEOUT, "timed out after ${t.timeoutMs / 1000}s")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -169,8 +213,13 @@ class YtDlpEngine(private val app: Application, private val settings: Settings) 
         if (resp.exitCode != 0) throw EngineException(ErrorMapper.map(resp.err), resp.err.takeLast(2000))
         val jsonLine = resp.out.lineSequence().lastOrNull { it.trimStart().startsWith("{") }
             ?: throw EngineException(ErrorCode.UNKNOWN, "no JSON in output: " + resp.out.takeLast(500))
+        val infoFile = try {
+            File(infoDir, sha1(url) + ".json").also { it.writeText(jsonLine) }.path
+        } catch (e: Exception) {
+            null
+        }
         try {
-            InfoParser.parse(jsonLine, url)
+            InfoParser.parse(jsonLine, url).copy(infoFile = infoFile)
         } catch (e: Exception) {
             throw EngineException(ErrorCode.UNKNOWN, "bad JSON: ${e.message}")
         }
@@ -182,8 +231,9 @@ class YtDlpEngine(private val app: Application, private val settings: Settings) 
     suspend fun download(spec: DownloadSpec, pid: String, onLine: (Float, Long, String) -> Unit) {
         tracked {
             ensureReady()
-            val req = YoutubeDLRequest(spec.url)
-            apply(req, ArgsBuilder.download(spec.copy(jsRuntime = jsSupported())))
+            // With a saved info file yt-dlp skips extraction (it re-extracts from the page URL by itself if the file is stale).
+            val req = if (spec.loadInfoJson != null) YoutubeDLRequest(emptyList<String>()) else YoutubeDLRequest(spec.url)
+            apply(req, ArgsBuilder.download(spec.copy(jsRuntime = jsSupported(), cacheDir = cacheDirPath)))
             val resp = try {
                 runProcess(pid, null) {
                     YoutubeDL.getInstance().execute(
@@ -273,10 +323,10 @@ class YtDlpEngine(private val app: Application, private val settings: Settings) 
 
     companion object {
         private const val TAG = "YtDlpEngine"
-        private const val INFO_TIMEOUT_MS = 40_000L
         private const val CACHE_MS = 10 * 60 * 1000L
         private const val UPDATE_WAIT_MS = 20_000L
         private const val RECOVERY_UPDATE_GAP_MS = 30 * 60 * 1000L
-        private val RECOVERABLE = setOf(ErrorCode.BOT_CHECK, ErrorCode.OUTDATED_ENGINE, ErrorCode.TIMEOUT)
+        private val RECOVERABLE = setOf(ErrorCode.BOT_CHECK, ErrorCode.OUTDATED_ENGINE)
+        private val INFO_RETRY = setOf(ErrorCode.BOT_CHECK, ErrorCode.OUTDATED_ENGINE, ErrorCode.TIMEOUT, ErrorCode.UNKNOWN)
     }
 }

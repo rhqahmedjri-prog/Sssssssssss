@@ -99,6 +99,7 @@ private fun MainRoot(app: MajraApp, vm: MainViewModel, onQuit: () -> Unit) {
     val query by vm.query.collectAsStateWithLifecycle()
     val clip by vm.clipboardUrl.collectAsStateWithLifecycle()
     val waitingWifi by app.queue.waitingForWifi.collectAsStateWithLifecycle()
+    val offline by app.queue.waitingForNetwork.collectAsStateWithLifecycle()
     val optionsUrl by vm.optionsUrl.collectAsStateWithLifecycle()
     val optionsNonce by vm.optionsNonce.collectAsStateWithLifecycle()
     val batch by vm.batchUrls.collectAsStateWithLifecycle()
@@ -127,7 +128,7 @@ private fun MainRoot(app: MajraApp, vm: MainViewModel, onQuit: () -> Unit) {
         if (tab == 0) {
             DownloadsScreen(
                 app = app, items = items, total = total,
-                filter = Filter.valueOf(filter), query = query, clipUrl = clip, waitingWifi = waitingWifi,
+                filter = Filter.valueOf(filter), query = query, clipUrl = clip, waitingWifi = waitingWifi, offline = offline,
                 onFilter = vm::setFilter, onQuery = vm::setQuery,
                 onLinks = { urls -> if (urls.size == 1) vm.openOptions(urls[0]) else vm.openBatch(urls) },
                 onClipUse = { url -> vm.dismissClipboard(); vm.openOptions(url) },

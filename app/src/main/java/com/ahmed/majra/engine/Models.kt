@@ -6,13 +6,18 @@ enum class Preset(val id: String, val maxHeight: Int?, val audio: Boolean, val m
     P1080("p1080", 1080, false),
     P720("p720", 720, false),
     P480("p480", 480, false),
+    P360("p360", 360, false),
+    P240("p240", 240, false),
+    P144("p144", 144, false),
     AUDIO_M4A("audio_m4a", null, true),
     AUDIO_MP3("audio_mp3", null, true, true),
     BEST_MKV("best_mkv", null, false);
 
     companion object {
         /** The six presets shown as the first row. BEST_MKV lives under "More formats". */
-        val MAIN = listOf(BEST_MP4, P1080, P720, P480, AUDIO_M4A, AUDIO_MP3)
+        val MAIN = listOf(BEST_MP4, P1080, P720, P480, P360, P240, P144, AUDIO_M4A, AUDIO_MP3)
+        /** Height-capped presets. Shown only when the video really has that exact quality. */
+        val CAPS = listOf(P1080, P720, P480, P360, P240, P144)
         fun fromId(id: String?, default: Preset = P720): Preset = entries.firstOrNull { it.id == id } ?: default
     }
 }
@@ -47,13 +52,15 @@ data class MediaInfo(
     val isLive: Boolean,
     val isPlaylist: Boolean,
     val directHttp: Boolean,
-    val formats: List<FormatInfo>
+    val formats: List<FormatInfo>,
+    /** Raw yt-dlp JSON saved on disk, so the download can start without extracting the link again. */
+    val infoFile: String? = null
 )
 
 enum class SuggestedAction { NONE, RETRY, UPDATE_ENGINE, COOKIES, FREE_SPACE, OPEN_SETTINGS }
 
 enum class ErrorCode(val action: SuggestedAction, val autoRetry: Boolean = false) {
-    UNSUPPORTED_SITE(SuggestedAction.UPDATE_ENGINE),
+    UNSUPPORTED_SITE(SuggestedAction.NONE),
     PRIVATE(SuggestedAction.COOKIES),
     LOGIN_REQUIRED(SuggestedAction.COOKIES),
     AGE_RESTRICTED(SuggestedAction.COOKIES),

@@ -19,7 +19,7 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
             ServiceCompat.startForeground(
-                this, Notifier.SUMMARY_ID, app.notifier.summary(0, 0, false),
+                this, Notifier.SUMMARY_ID, app.notifier.summary(0, 0, false, false),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } catch (e: Exception) {

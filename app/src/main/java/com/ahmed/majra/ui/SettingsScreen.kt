@@ -192,7 +192,7 @@ fun SettingsScreen(app: MajraApp, contentPadding: PaddingValues) {
 
         Section(R.string.settings_about)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.app_name_full), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(R.string.about_version, versionName),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant

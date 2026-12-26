@@ -64,4 +64,11 @@ class ProgressParserTest {
         val s = ProgressTracker().onLine("some other output", 33f)
         assertEquals(33, s.percent)
     }
+
+    @Test fun startsInPreparingUntilTheFirstByte() {
+        val t = ProgressTracker()
+        assertEquals(Phase.PREPARING, t.onLine("[youtube] Extracting URL: https://youtu.be/x").phase)
+        assertEquals(-1, t.onLine("[info] Downloading 1 format(s): 18").percent)
+        assertEquals(Phase.DOWNLOADING, t.onLine("[download] Destination: /x/dl.mp4").phase)
+    }
 }

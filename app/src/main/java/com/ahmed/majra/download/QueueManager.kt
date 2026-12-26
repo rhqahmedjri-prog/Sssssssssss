@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.ahmed.majra.MajraApp
+import com.ahmed.majra.data.AppSettings
 import com.ahmed.majra.data.DState
 import com.ahmed.majra.data.DownloadEntity
 import com.ahmed.majra.data.DownloadRepository
@@ -14,6 +15,7 @@ import com.ahmed.majra.engine.Estimator
 import com.ahmed.majra.engine.EngineException
 import com.ahmed.majra.engine.ErrorCode
 import com.ahmed.majra.engine.ErrorMapper
+import com.ahmed.majra.engine.FormatResolver
 import com.ahmed.majra.engine.MediaInfo
 import com.ahmed.majra.engine.Phase
 import com.ahmed.majra.engine.Preset
@@ -31,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -47,6 +50,7 @@ data class EnqueueRequest(
     val url: String,
     val info: MediaInfo?,
     val preset: Preset,
+    /** Exact format selector: resolved from the preset, or picked by the user (then [customLabel] is set). */
     val customSelector: String? = null,
     val customLabel: String? = null,
     val customAudioOnly: Boolean = false,
@@ -59,6 +63,7 @@ data class EnqueueRequest(
  *  - nothing is marked DONE unless the process exit code was 0, a media file exists, is non-empty and is not an error page
  *  - Pause kills the process but keeps the partial file; Resume continues it; Retry re-extracts fresh stream URLs
  *  - items stuck in a running state after a crash are put back in the queue at startup
+ *  - with no internet nothing runs and nothing burns retries: items wait and continue by themselves when it is back
  */
 class QueueManager(
     private val app: MajraApp,
@@ -68,7 +73,7 @@ class QueueManager(
     private val notifier: Notifier,
     private val network: NetworkMonitor
 ) {
-    private enum class StopReason { PAUSE, CANCEL, NETWORK, TIMEOUT }
+    private enum class StopReason { PAUSE, CANCEL, NETWORK, OFFLINE, TIMEOUT }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val jobs = ConcurrentHashMap<Long, Job>()
@@ -84,8 +89,13 @@ class QueueManager(
         combine(settings.flow, network.state) { s, n -> s.wifiOnly && !n.unmetered }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** True when there is no internet connection at all. */
+    val waitingForNetwork: StateFlow<Boolean> =
+        network.state.map { !it.online }.stateIn(scope, SharingStarted.Eagerly, false)
+
     init {
-        scope.launch { network.state.drop(1).collect { onNetworkChanged() } }
+        // Wait a moment before reacting, so a quick Wi-Fi <-> mobile switch does not stop anything.
+        scope.launch { network.state.drop(1).collectLatest { delay(1500); onNetworkChanged() } }
         scope.launch {
             settings.flow.map { it.concurrency to it.wifiOnly }.distinctUntilChanged().drop(1).collect { onNetworkChanged() }
         }
@@ -96,7 +106,7 @@ class QueueManager(
     suspend fun recover() {
         try {
             val stuck = repo.byStates(DState.RUNNING + DState.WAITING_NETWORK)
-            for (it in stuck) repo.setState(it.id, DState.QUEUED)
+            for (item in stuck) repo.setState(item.id, DState.QUEUED)
             // Remove temp folders that belong to nothing, or to finished items.
             val all = repo.byStates(
                 listOf(DState.QUEUED, DState.PAUSED, DState.FAILED, DState.DONE) + DState.RUNNING + DState.WAITING_NETWORK
@@ -140,6 +150,7 @@ class QueueManager(
                 position = repo.maxPosition() + 1
             )
         )
+        stageInfo(info?.infoFile, id)
         kick()
         return id
     }
@@ -247,19 +258,21 @@ class QueueManager(
 
     private suspend fun pumpLocked() {
         val s = settings.value
-        val blocked = s.wifiOnly && !network.state.value.unmetered
-        if (!blocked) {
+        val net = network.state.value
+        val wifiBlocked = s.wifiOnly && !net.unmetered
+        val offline = !net.online
+        if (!wifiBlocked && !offline) {
             val queued = repo.byStates(listOf(DState.QUEUED)).map { it.id to it.position }
             val toStart = QueueOrdering.nextRunnable(queued, s.concurrency - jobs.size)
             for (id in toStart) if (!jobs.containsKey(id)) startItem(id)
         }
-        refreshSummary(blocked)
-        stopServiceIfIdle(blocked)
+        refreshSummary(wifiBlocked, offline)
+        stopServiceIfIdle()
     }
 
     private suspend fun startItem(id: Long) {
         val item = repo.get(id) ?: return
-        repo.setState(id, if (item.needsInfo) DState.FETCHING else DState.DOWNLOADING)
+        repo.setState(id, DState.FETCHING)
         val job = scope.launch(start = CoroutineStart.LAZY) { runDownload(id) }
         jobs[id] = job
         job.invokeOnCompletion {
@@ -267,18 +280,19 @@ class QueueManager(
             pump()
         }
         job.start()
+        if (item.needsInfo) notifier.progress(id, item.title, DState.FETCHING, -1, 0, -1)
     }
 
-    private suspend fun refreshSummary(blocked: Boolean) {
+    private suspend fun refreshSummary(wifiBlocked: Boolean, offline: Boolean) {
         if (service == null) return
         val queued = repo.byStates(listOf(DState.QUEUED)).size
-        notifier.updateSummary(jobs.size, queued, blocked)
+        notifier.updateSummary(jobs.size, queued, wifiBlocked, offline)
     }
 
-    private suspend fun stopServiceIfIdle(blocked: Boolean) {
+    private suspend fun stopServiceIfIdle() {
         if (jobs.isNotEmpty()) return
         val waiting = repo.byStates(listOf(DState.QUEUED, DState.WAITING_NETWORK))
-        // Keep the service alive while we wait for Wi-Fi or a retry timer, so downloads resume by themselves.
+        // Keep the service alive while we wait for Wi-Fi / internet / a retry timer, so downloads resume by themselves.
         if (waiting.isNotEmpty()) return
         scope.launch {
             delay(1500)
@@ -291,7 +305,8 @@ class QueueManager(
     fun onServiceDestroyed(s: DownloadService) {
         if (service === s) service = null
         scope.launch {
-            val blocked = settings.value.wifiOnly && !network.state.value.unmetered
+            val n = network.state.value
+            val blocked = (settings.value.wifiOnly && !n.unmetered) || !n.online
             if (!blocked && jobs.isEmpty() && repo.byStates(listOf(DState.QUEUED)).isNotEmpty()) kick()
         }
     }
@@ -307,8 +322,18 @@ class QueueManager(
     fun onNetworkChanged() {
         scope.launch {
             val s = settings.value
-            if (s.wifiOnly && !network.state.value.unmetered) {
+            val n = network.state.value
+            if (!n.online) {
+                for (id in jobs.keys.toList()) stopRunning(id, StopReason.OFFLINE)
+            } else if (s.wifiOnly && !n.unmetered) {
                 for (id in jobs.keys.toList()) stopRunning(id, StopReason.NETWORK)
+            }
+            if (n.online) {
+                // The connection is back: items that were waiting for it continue now (no retry counted).
+                for (item in repo.byStates(listOf(DState.WAITING_NETWORK))) {
+                    retryTimers.remove(item.id)?.cancel()
+                    repo.setState(item.id, DState.QUEUED)
+                }
             }
             pump()
         }
@@ -322,6 +347,21 @@ class QueueManager(
 
     // ------------------------------------------------------------------ one download
 
+    /** Copies the saved yt-dlp info JSON next to the download, so it can start without extracting the link again. */
+    private fun stageInfo(src: String?, id: Long) {
+        if (src == null) return
+        try {
+            val from = File(src)
+            if (!from.exists()) return
+            val dir = File(Disk.tmpRoot(app), id.toString()).apply { mkdirs() }
+            val to = File(dir, "info.json")
+            from.copyTo(to, overwrite = true)
+            to.setLastModified(from.lastModified())
+        } catch (e: Exception) {
+            // Optional speed-up only.
+        }
+    }
+
     private suspend fun runDownload(id: Long) {
         var item = repo.get(id) ?: return
         val pid = "dl-$id"
@@ -330,13 +370,16 @@ class QueueManager(
             val s = settings.value
 
             if (item.needsInfo) {
-                notifier.progress(id, item.title, DState.FETCHING, -1, 0, -1)
                 val info = engine.fetchInfo(item.url)
                 if (info.isPlaylist) throw EngineException(ErrorCode.PLAYLIST_NOT_SUPPORTED, "playlist url")
                 if (info.isLive) throw EngineException(ErrorCode.LIVE_NOT_FINISHED, "live stream")
-                val preset = Preset.fromId(item.preset)
+                val wanted = Preset.fromId(item.preset)
+                val effective = FormatResolver.effective(info, wanted)
+                val resolved = FormatResolver.resolve(info, effective)
                 val aria = s.useAria2c && info.directHttp && !UrlExtractor.isYoutube(item.url)
-                repo.applyInfo(id, info, Estimator.estimate(info, preset), aria)
+                repo.applyInfo(id, info, resolved?.estimatedBytes ?: Estimator.estimate(info, effective), aria)
+                if (resolved != null) repo.setSelector(id, resolved.selector)
+                stageInfo(info.infoFile, id)
                 item = repo.get(id) ?: return
             }
 
@@ -344,30 +387,51 @@ class QueueManager(
             val free = Disk.freeBytes(tmp)
             if (free < need) throw EngineException(ErrorCode.DISK_FULL, "free=$free needed=$need")
 
-            repo.setProgress(id, DState.DOWNLOADING, -1, 0, -1)
-            val tracker = ProgressTracker()
+            repo.setProgress(id, DState.FETCHING, -1, 0, -1)
+            notifier.progress(id, item.title, DState.FETCHING, -1, 0, -1)
+            var tracker = ProgressTracker()
             var lastWrite = 0L
-            var lastState = DState.DOWNLOADING
+            var lastState = DState.FETCHING
             val title = item.title
+            val current = item
 
-            engine.withRecovery(item.url) { alt ->
-                engine.download(buildSpec(item, tmp, s.speedLimitKb, s.embedMeta, s.useAria2c, alt), pid) { libPercent, _, line ->
-                    val snap = tracker.onLine(line, libPercent)
-                    val state = when (snap.phase) {
-                        Phase.DOWNLOADING -> DState.DOWNLOADING
-                        Phase.MERGING -> DState.MERGING
-                        Phase.CONVERTING -> DState.CONVERTING
-                    }
-                    val now = SystemClock.elapsedRealtime()
-                    if (state != lastState || now - lastWrite >= 500) {
-                        lastWrite = now
-                        lastState = state
-                        scope.launch {
-                            repo.setProgress(id, state, snap.percent, snap.speedBps, snap.etaSec)
-                            notifier.progress(id, title, state, snap.percent, snap.speedBps, snap.etaSec)
-                        }
+            val infoFile = File(tmp, "info.json")
+            var useInfo = infoFile.exists() && infoFile.length() > 0 &&
+                System.currentTimeMillis() - infoFile.lastModified() < INFO_MAX_AGE_MS
+
+            val onLine: (Float, Long, String) -> Unit = { libPercent, _, line ->
+                val snap = tracker.onLine(line, libPercent)
+                val state = when (snap.phase) {
+                    Phase.PREPARING -> DState.FETCHING
+                    Phase.DOWNLOADING -> DState.DOWNLOADING
+                    Phase.MERGING -> DState.MERGING
+                    Phase.CONVERTING -> DState.CONVERTING
+                }
+                val now = SystemClock.elapsedRealtime()
+                if (state != lastState || now - lastWrite >= 500) {
+                    lastWrite = now
+                    lastState = state
+                    scope.launch {
+                        repo.setProgress(id, state, snap.percent, snap.speedBps, snap.etaSec)
+                        notifier.progress(id, title, state, snap.percent, snap.speedBps, snap.etaSec)
                     }
                 }
+            }
+
+            engine.withRecovery(item.url) { alt ->
+                if (useInfo) {
+                    try {
+                        engine.download(buildSpec(current, tmp, s, alt, infoFile.path), pid, onLine)
+                        return@withRecovery
+                    } catch (e: EngineException) {
+                        if (e.code in NO_INFO_FALLBACK) throw e
+                        // The saved info did not work (expired, corrupt...): extract the link again.
+                        useInfo = false
+                        infoFile.delete()
+                        tracker = ProgressTracker()
+                    }
+                }
+                engine.download(buildSpec(current, tmp, s, alt, null), pid, onLine)
             }
 
             // ---- exit code was 0. Now prove the file is real before saying "done".
@@ -396,20 +460,22 @@ class QueueManager(
         }
     }
 
-    private fun buildSpec(item: DownloadEntity, tmp: File, speedKb: Int, embed: Boolean, aria: Boolean, alt: Boolean) =
+    private fun buildSpec(item: DownloadEntity, tmp: File, s: AppSettings, alt: Boolean, infoJson: String?) =
         DownloadSpec(
             url = item.url,
             tmpDir = tmp.path,
             preset = Preset.fromId(item.preset),
             customSelector = item.formatSelector,
-            customAudioOnly = item.kind == "AUDIO" && item.formatSelector != null,
-            embedMeta = embed,
-            speedLimitKb = speedKb,
+            customAudioOnly = item.kind == "AUDIO" && item.formatSelector != null && item.formatLabel != null,
+            embedMeta = s.embedMeta,
+            speedLimitKb = s.speedLimitKb,
             fragments = 4,
-            useAria2c = item.useAria2c && aria,
+            useAria2c = item.useAria2c && s.useAria2c,
             jsRuntime = false, // decided inside the engine (depends on the installed yt-dlp version)
             altClient = alt,
-            cookiesFile = null
+            cookiesFile = null,
+            fromPreset = item.formatSelector != null && item.formatLabel == null,
+            loadInfoJson = infoJson
         )
 
     private suspend fun handleStop(id: Long, tmp: File) {
@@ -424,6 +490,10 @@ class QueueManager(
                 repo.delete(id)
                 notifier.cancel(id)
             }
+            StopReason.OFFLINE -> {
+                repo.setState(id, DState.WAITING_NETWORK)
+                notifier.cancel(id)
+            }
             StopReason.NETWORK, null -> {
                 repo.setState(id, DState.QUEUED)
                 notifier.cancel(id)
@@ -435,19 +505,26 @@ class QueueManager(
         val item = repo.get(id) ?: return
         val code = if (e is EngineException) e.code else ErrorMapper.map(e.message)
         Disk.deleteEmptyFiles(tmp)
-        if (code.autoRetry && item.retryCount < MAX_AUTO_RETRY) {
-            // Network drop / timeout: keep the partial file and try again with a growing delay.
-            repo.setWaitingRetry(id, item.retryCount + 1)
+        if (code.autoRetry) {
             notifier.cancel(id)
-            val wait = minOf(5_000L shl item.retryCount, 120_000L)
-            retryTimers[id] = scope.launch {
-                delay(wait)
-                if (repo.get(id)?.state == DState.WAITING_NETWORK) {
-                    repo.setState(id, DState.QUEUED)
-                    pump()
-                }
+            if (!network.state.value.online) {
+                // No connection at all: wait for it (without counting a retry). Continues when it is back.
+                repo.setState(id, DState.WAITING_NETWORK)
+                return
             }
-            return
+            if (item.retryCount < MAX_AUTO_RETRY) {
+                // Network drop / timeout: keep the partial file and try again with a growing delay.
+                repo.setWaitingRetry(id, item.retryCount + 1)
+                val wait = minOf(5_000L shl item.retryCount, 120_000L)
+                retryTimers[id] = scope.launch {
+                    delay(wait)
+                    if (repo.get(id)?.state == DState.WAITING_NETWORK) {
+                        repo.setState(id, DState.QUEUED)
+                        pump()
+                    }
+                }
+                return
+            }
         }
         if (!code.autoRetry) tmp.deleteRecursively() // never leave half files behind for non-network failures
         repo.setFailed(id, code.name, technical(e, code))
@@ -468,5 +545,10 @@ class QueueManager(
     companion object {
         private const val MAX_AUTO_RETRY = 5
         private const val MIN_FREE_BYTES = 150L * 1024 * 1024
+        /** Stream links in the saved info expire after a few hours. */
+        private const val INFO_MAX_AGE_MS = 4 * 60 * 60 * 1000L
+        private val NO_INFO_FALLBACK = setOf(
+            ErrorCode.DISK_FULL, ErrorCode.STORAGE_DENIED, ErrorCode.NAME_TOO_LONG, ErrorCode.NO_INTERNET, ErrorCode.TIMEOUT
+        )
     }
 }

@@ -77,9 +77,10 @@ class Notifier(private val app: Application, private val settings: Settings) {
 
     // ---------------------------------------------------------------- foreground-service summary
 
-    fun summary(running: Int, queued: Int, waitingWifi: Boolean): android.app.Notification {
+    fun summary(running: Int, queued: Int, waitingWifi: Boolean, offline: Boolean = false): android.app.Notification {
         val c = ctx()
         val text = when {
+            offline -> c.getString(R.string.notif_waiting_net)
             waitingWifi -> c.getString(R.string.notif_waiting_wifi)
             running == 0 && queued == 0 -> c.getString(R.string.notif_preparing)
             else -> c.getString(R.string.notif_summary, running, queued)
@@ -97,8 +98,8 @@ class Notifier(private val app: Application, private val settings: Settings) {
             .build()
     }
 
-    fun updateSummary(running: Int, queued: Int, waitingWifi: Boolean) {
-        nm.notify(SUMMARY_ID, summary(running, queued, waitingWifi))
+    fun updateSummary(running: Int, queued: Int, waitingWifi: Boolean, offline: Boolean = false) {
+        nm.notify(SUMMARY_ID, summary(running, queued, waitingWifi, offline))
     }
 
     // ---------------------------------------------------------------- per download
@@ -120,6 +121,8 @@ class Notifier(private val app: Application, private val settings: Settings) {
             .setGroup(GROUP)
             .setContentIntent(openApp(c))
             .setProgress(100, percent.coerceAtLeast(0), percent < 0)
+        // The percentage is also shown in the notification header, so it is visible without expanding it.
+        if (state == DState.DOWNLOADING && percent >= 0) b.setSubText("$percent%")
         if (state != DState.SAVING) {
             b.addAction(0, c.getString(R.string.action_pause), action(c, id, ACTION_PAUSE, 1))
             b.addAction(0, c.getString(R.string.action_cancel), action(c, id, ACTION_CANCEL, 2))

@@ -74,7 +74,8 @@ private fun ShareRoot(app: MajraApp, url: String, onClose: () -> Unit) {
             gate.onAbort = onClose
             gate.run {
                 app.appScope.launch {
-                    val dup = app.repo.findDuplicate(url, url)
+                    val quickKind = if (app.settings.value.defaultPreset.audio) "AUDIO" else "VIDEO"
+                    val dup = app.repo.findDuplicate(url, url, quickKind)
                     if (dup != null) {
                         Toast.makeText(ctx, R.string.quick_duplicate, Toast.LENGTH_LONG).show()
                     } else {

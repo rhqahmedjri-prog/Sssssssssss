@@ -59,7 +59,7 @@ object ProgressParser {
     }
 }
 
-enum class Phase { DOWNLOADING, MERGING, CONVERTING }
+enum class Phase { PREPARING, DOWNLOADING, MERGING, CONVERTING }
 
 data class Snapshot(val phase: Phase, val percent: Int, val speedBps: Long, val etaSec: Long)
 
@@ -70,7 +70,7 @@ data class Snapshot(val phase: Phase, val percent: Int, val speedBps: Long, val 
 class ProgressTracker {
     private var streams = 1
     private var index = 0
-    private var phase = Phase.DOWNLOADING
+    private var phase = Phase.PREPARING // extraction / connecting, before the first byte
     private var percent = -1
     private var speed = 0L
     private var eta = -1L
@@ -102,6 +102,7 @@ class ProgressTracker {
             else -> {
                 val p = ProgressParser.parse(line)
                 val value = p?.percent ?: libraryPercent.takeIf { it in 0f..100f }
+                if (value != null && phase == Phase.PREPARING) phase = Phase.DOWNLOADING
                 if (value != null && phase == Phase.DOWNLOADING) {
                     val current = maxOf(index, 1) - 1
                     val overall = ((current + value / 100f) / streams) * 100f

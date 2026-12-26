@@ -35,7 +35,7 @@ class NetworkMonitor(context: Context) {
                 }
 
                 override fun onLost(network: Network) {
-                    _state.value = NetState(online = false, unmetered = false)
+                    _state.value = current()
                 }
             })
         } catch (e: Exception) {

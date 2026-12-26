@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">مَجْرَى</string>
+    <string name="app_name">مجرى</string>
+    <string name="app_name_full">مَجْرَى</string>
 
     <string name="tab_downloads">التحميلات</string>
     <string name="tab_settings">الإعدادات</string>
@@ -53,18 +54,20 @@
     <string name="no_app_to_open">لا يوجد تطبيق يستطيع فتح هذا الملف</string>
 
     <string name="state_queued">في الانتظار</string>
-    <string name="state_fetching">جارٍ جلب المعلومات</string>
+    <string name="state_fetching">جارٍ التحضير</string>
     <string name="state_downloading">جارٍ التحميل</string>
     <string name="state_merging">جارٍ الدمج</string>
     <string name="state_converting">جارٍ التحويل</string>
     <string name="state_saving">جارٍ الحفظ في التخزين</string>
     <string name="state_paused">متوقف مؤقتًا</string>
-    <string name="state_waiting_retry">في انتظار إعادة المحاولة</string>
+    <string name="state_waiting_retry">في انتظار الاتصال</string>
     <string name="state_waiting_wifi">في انتظار شبكة Wi-Fi</string>
+    <string name="state_waiting_net">في انتظار الإنترنت</string>
     <string name="state_done">اكتمل</string>
     <string name="state_failed">فشل</string>
 
     <string name="options_fetching">جارٍ الجلب من %1$s…</string>
+    <string name="options_fetching_slow">قد يستغرق يوتيوب حتى دقيقة في أول مرة. من فضلك انتظر.</string>
     <string name="options_failed_title">تعذّر الحصول على هذا الفيديو</string>
     <string name="options_quality">الجودة</string>
     <string name="options_more">المزيد من الصيغ</string>
@@ -77,6 +80,9 @@
     <string name="preset_1080">1080p</string>
     <string name="preset_720">720p</string>
     <string name="preset_480">480p</string>
+    <string name="preset_360">360p</string>
+    <string name="preset_240">240p</string>
+    <string name="preset_144">144p</string>
     <string name="preset_audio_m4a">صوت M4A</string>
     <string name="preset_audio_mp3">صوت MP3</string>
     <string name="preset_best_mkv">أعلى جودة (MKV)</string>
@@ -93,7 +99,7 @@
     <string name="err_live_not_finished">هذا بثّ مباشر لم ينتهِ بعد. جرّب بعد انتهائه.</string>
     <string name="err_bot_check">طلب الموقع التأكد من أنك لست روبوتًا.</string>
     <string name="err_no_internet">لا يوجد اتصال بالإنترنت.</string>
-    <string name="err_timeout">انتهت مهلة الاتصال.</string>
+    <string name="err_timeout">استغرق الأمر وقتًا أطول من المتوقع. أعد المحاولة، فأول طلب لموقع معيّن قد يكون بطيئًا.</string>
     <string name="err_disk_full">لا توجد مساحة كافية على هاتفك.</string>
     <string name="err_name_too_long">اسم الملف طويل جدًا.</string>
     <string name="err_storage_denied">لا يستطيع مَجْرَى الحفظ في المكان المحدد. تحقق من إذن التخزين أو من مجلد الحفظ.</string>
@@ -120,6 +126,7 @@
     <string name="notif_summary">جارٍ تحميل %1$d، في الانتظار %2$d</string>
     <string name="notif_preparing">جارٍ التجهيز…</string>
     <string name="notif_waiting_wifi">في انتظار شبكة Wi-Fi</string>
+    <string name="notif_waiting_net">في انتظار الإنترنت</string>
     <string name="notif_done_tap">اكتمل التحميل. اضغط للفتح.</string>
     <string name="notif_failed_tap">اضغط لإعادة المحاولة.</string>
     <string name="notif_start_blocked">التحميلات في الانتظار. افتح مَجْرَى للمتابعة.</string>
